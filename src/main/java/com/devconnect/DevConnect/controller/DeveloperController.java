@@ -1,59 +1,51 @@
 package com.devconnect.DevConnect.controller;
 
 import com.devconnect.DevConnect.model.Developer;
+import com.devconnect.DevConnect.service.DeveloperService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
-
-@RestController
 @RequestMapping("/api/v1/developers")
+@RestController
 public class DeveloperController {
 
-    // ─── In-Memory Storage ────────────────────────────────────────
-    // ConcurrentHashMap is thread-safe — safe for concurrent requests
-    // AtomicLong is thread-safe for ID generation
-    // WARNING: All data is lost when the server restarts!
-    private final Map<Long, Developer> developerStore = new ConcurrentHashMap<>();
-    private final AtomicLong idCounter = new AtomicLong(1);
+    DeveloperService developerService;
 
-    @GetMapping("/api/v1/developers/{id}")
-    public Developer getDeveloperById(@PathVariable Long id) { 
-        if(!developerStore.containsKey(id)){
-            return new Developer();
-        }
-        return developerStore.get(id);
+    public DeveloperController(DeveloperService developerService) {
+        this.developerService = developerService;
     }
 
-    // GET /api/v1/developes/search?skill=Java&city=Bangalore&count=15
-    @GetMapping("/api/v1/developers/search")
-    public List<Developer> getDevelopersBySkill(
-            @RequestParam(required = false) String skill,
-            @RequestParam(defaultValue = "10")int count) {
-        List<Developer> result = new ArrayList<>();
-        for(Developer developer : developerStore.values()){
-            if(developer.getSkills().contains(skill)){
-                result.add(developer);
-            }
-        }
-        return result;
+    @GetMapping
+    public List<Developer> getDevelopers() {
+        return developerService.getAllDevelopers();
     }
 
-    @PostMapping("/api/v1/developers")
-    public Developer creatDeveloper(@RequestBody Developer developer) {
-        developer.setId(counter.getAndIncrement());
-        if(counter.getId() > 3){
-            developer.addSkill("React");
-            developer.addSkill("Java");
+    @GetMapping("/{id}")
+    public Developer getDeveloper(@PathVariable Long id) {
+        return developerService.getDeveloperById(id);
+    }
+
+    @GetMapping("/search")
+    public List<Developer> getDeveloperBySkill(
+            @RequestParam String skill,
+            @RequestParam(required = false) String name,
+            @RequestParam(defaultValue = "10") int count) {
+
+        return developerService.getDevelopersBySkill(skill);
+    }
+
+    @PostMapping
+    public ResponseEntity<Developer> createDeveloper(@RequestBody Developer developer) {
+
+        Developer newDeveloper = developerService.createDeveloper(developer);
+
+        if(newDeveloper == null) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(new Developer());
         }
-        developer.addSkill("JavaScript");
-        developer.addSkill("Python");
-        developer.addSkill("Flask");
-        developerStore.put(developer.getId(), developer);
-        return developer;
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(newDeveloper);
     }
 }
